@@ -1,0 +1,125 @@
+<div id="game-area" hx-swap-oob="true">
+<div class="layout">
+
+  <!-- LEFT: controls + editor -->
+  <div class="sidebar">
+
+    <form id="main-form">
+      <!-- Level selector -->
+      <div class="control-row">
+        <label>Level</label>
+        <select name="level" id="level-select">
+          {% for n in range(1, level_count + 1) %}
+          <option value="{{ n }}" {% if n == state.level_num %}selected{% endif %}>
+            {{ n }}{% if n in state.scores %} ✓ ({{ state.scores[n] }}){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+        <button hx-post="/reset" hx-target="#game-area" hx-include="#main-form" type="button">
+          Reset
+        </button>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats">
+        <span class="stat">Turn <strong>{{ state.turn }}</strong></span>
+        <span class="stat">Score <strong>{{ state.score }}</strong></span>
+        <span class="stat hp">
+          HP
+          <span class="hp-bar">
+            <span class="hp-fill" style="width: {{ (state.hp / state.max_hp * 100)|int }}%"></span>
+          </span>
+          <strong>{{ state.hp }}/{{ state.max_hp }}</strong>
+        </span>
+        <span class="stat">Facing <strong>{{ state.facing }}</strong></span>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="actions">
+        {% if not state.done %}
+        <button hx-post="/step" hx-target="#game-area" hx-include="#main-form" type="button">
+          ▶ Step
+        </button>
+        <button hx-post="/run" hx-target="#game-area" hx-include="#main-form" type="button"
+                hx-indicator="#spinner">
+          ⏩ Run
+        </button>
+        {% elif state.success and state.level_num < level_count %}
+        <button hx-post="/next-level" hx-target="#game-area" hx-include="#main-form" type="button"
+                class="btn-success">
+          Next Level →
+        </button>
+        {% endif %}
+        <span id="spinner" class="htmx-indicator">⏳</span>
+      </div>
+
+      <!-- Result banner -->
+      {% if state.done %}
+      <div class="banner {{ 'banner-win' if state.success else 'banner-lose' }}">
+        {% if state.success %}
+        🏆 Level {{ state.level_num }} complete! Score: {{ state.scores.get(state.level_num, '?') }}
+        {% if state.total_score %}— Total: {{ state.total_score }}{% endif %}
+        {% else %}
+        💀 Game over on level {{ state.level_num }}
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% if state.error %}
+      <div class="banner banner-error">⚠ {{ state.error }}</div>
+      {% endif %}
+
+      <!-- AI code editor -->
+      <div class="editor-section">
+        <label><strong>warrior.py</strong> — edit your AI below, then Reset</label>
+        <textarea name="ai_code" id="ai-editor" spellcheck="false">{{ ai_code }}</textarea>
+      </div>
+
+    </form>
+
+    <!-- Score summary -->
+    {% if state.scores %}
+    <div class="scores">
+      <strong>Scores:</strong>
+      {% for n, s in state.scores.items() %}
+      <span class="score-chip">L{{ n }}: {{ s }}</span>
+      {% endfor %}
+      <span class="score-chip total">Total: {{ state.total_score }}</span>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <!-- RIGHT: grid + log -->
+  <div class="main">
+
+    <!-- Grid -->
+    <div class="grid-wrap">
+      <div class="grid" style="--cols: {{ state.grid[0]|length if state.grid else 1 }}">
+        {% for row in state.grid %}
+        {% for cell in row %}
+        <div class="cell {{ cell.type }}">
+          <span class="symbol">{{ cell.symbol }}</span>
+          {% if cell.hp is not none %}
+          <div class="cell-hp">
+            <div class="cell-hp-fill" style="width: {{ (cell.hp / cell.max_hp * 100)|int }}%"></div>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="log">
+      {% for line in state.log %}
+      <div class="log-line {% if 'DEFEATED' in line or '✅' in line %}log-good{% elif '💀' in line or '⚠' in line %}log-bad{% elif line.startswith('Turn') %}log-turn{% endif %}">
+        {{ line }}
+      </div>
+      {% endfor %}
+    </div>
+
+  </div>
+</div>
+</div>
